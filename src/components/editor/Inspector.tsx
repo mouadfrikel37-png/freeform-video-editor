@@ -1,10 +1,11 @@
-import { RotateCcw, Trash2, Unplug, Volume2, VolumeX } from "lucide-react";
+import { Diamond, RotateCcw, Trash2, Unplug, Volume2, VolumeX, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { relink } from "@/editor/actions";
-import { MIN_SCALE } from "@/editor/composition";
+import { MIN_SCALE, addKeyAt, keyClock, moveAt, setMoveAt } from "@/editor/composition";
 import { useAssets } from "@/editor/hooks";
 import { useEditor } from "@/editor/store";
 import { formatDuration, formatTime, ms } from "@/editor/time";
@@ -49,7 +50,15 @@ export function Inspector() {
 
   if (item) {
     const asset = assets.get(item.assetId);
-    const scale = item.move?.scale ?? 1;
+    const head = () => useEditor.getState().getPlayhead?.() ?? item.start;
+    const here = moveAt(item, head());
+    const scale = here?.scale ?? 1;
+    const keys = (item.keys ?? []).filter((k) => k.at >= item.in - 0.001 && k.at <= item.in + item.duration + 0.001);
+    const addKey = () => {
+      const t = head();
+      if (t < item.start || t > item.start + item.duration) return void toast.info("Move the playhead onto this clip first.");
+      edit((i) => addKeyAt(i, t));
+    };
     const { prev, next } = neighbours(project.items, item);
     const maxDur = Math.min(next - item.start, item.kind === "image" ? Infinity : (asset?.duration ?? item.duration) - item.in);
     return (
@@ -90,11 +99,33 @@ export function Inspector() {
               </ToggleGroup>
             </Field>
             <Field label={`Size ${Math.round(scale * 100)}%`}>
-              <Slider {...grab} aria-label="Size on canvas" value={[scale * 100]} min={MIN_SCALE * 100} max={400} step={1} onValueChange={([v]) => live((i) => void (i.move = { x: i.move?.x ?? 0, y: i.move?.y ?? 0, scale: (v ?? 100) / 100 }))} />
+              <Slider {...grab} aria-label="Size on canvas" value={[scale * 100]} min={MIN_SCALE * 100} max={400} step={1} onValueChange={([v]) => live((i) => setMoveAt(i, head(), { x: here?.x ?? 0, y: here?.y ?? 0, scale: (v ?? 100) / 100 }))} />
             </Field>
             <p className="text-xs text-muted-foreground">Drag the picture in the preview to move it, or drag a corner to resize it.</p>
-            {(item.move || item.dest) && (
-              <Button variant="ghost" size="sm" className="w-full" onClick={() => edit((i) => (delete i.move, delete i.dest))}>
+            <Field label="Movement">
+              <Button variant="secondary" size="sm" className="w-full" onClick={addKey}>
+                <Diamond /> Add keyframe at playhead
+              </Button>
+            </Field>
+            {keys.length > 0 && (
+              <ul aria-label="Keyframes" className="space-y-1">
+                {keys.map((k) => (
+                  <li key={k.at} className="flex items-center gap-1 rounded-sm bg-card pl-2 text-xs">
+                    <button type="button" className="timecode min-w-0 flex-1 truncate py-1 text-left hover:text-primary" onClick={() => useEditor.getState().seekPlayhead?.(keyClock(item, k))}>
+                      {formatTime(keyClock(item, k), true)} <span className="text-muted-foreground">· {Math.round(k.move.scale * 100)}%</span>
+                    </button>
+                    <Button size="icon" variant="ghost" className="size-6" aria-label={`Delete keyframe at ${formatTime(keyClock(item, k), true)}`} onClick={() => edit((i) => { const left = (i.keys ?? []).filter((x) => x.at !== k.at); if (left.length) i.keys = left; else (delete i.keys, (i.move = k.move)); })}>
+                      <X />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {keys.length ? "Move the playhead, then move or resize the picture: a new keyframe is added there and the picture glides between keyframes while it plays." : "To make the picture move while it plays, add a keyframe, move the playhead to another moment, then drag or resize the picture."}
+            </p>
+            {(item.move || item.dest || item.keys?.length) && (
+              <Button variant="ghost" size="sm" className="w-full" onClick={() => edit((i) => (delete i.move, delete i.dest, delete i.keys))}>
                 <RotateCcw /> Reset position and size
               </Button>
             )}

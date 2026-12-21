@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { batchSplit, formatTime, frameCount, parseTime, validateRange } from "@/editor/time";
-import { compositionFromGaming, compositionFromTimeline, outputSize, pictureBox, placeLayer, settleMove } from "@/editor/composition";
+import { addKeyAt, compositionFromGaming, compositionFromTimeline, moveAt, outputSize, pictureBox, placeLayer, retime, setMoveAt, settleMove, withKey } from "@/editor/composition";
 import { buildClip, sourceInfo } from "@/editor/sources";
 import { newProject } from "@/editor/store";
+import { splitItems } from "@/editor/timeline";
 import { editSegmentText, mergeSegments, splitSegment, toSrt, wordsToSegments } from "@/editor/captions";
 import { findHighlights, validateSuggestion } from "@/editor/highlights";
 import type { Asset, TimelineItem, Track } from "@/editor/types";
@@ -224,5 +225,60 @@ describe("preview clock", () => {
   it("runs on wall time when nothing is playing media", async () => {
     const { advance } = await import("@/editor/playback");
     expect(advance(3, 0.5, null, false)).toBe(3.5);
+  });
+});
+
+describe("movement over time", () => {
+  const a = { x: 0, y: 0, scale: 1 };
+  const b = { x: 0.4, y: -0.2, scale: 2 };
+  const item = (): TimelineItem => ({ id: "i", assetId: "a", kind: "video", trackId: "v1", start: 10, duration: 8, in: 5, volume: 1, muted: false, fit: "fill", keys: [{ at: 6, move: a }, { at: 10, move: b }] });
+
+  it("holds the first keyframe before it, the last after it, and glides between them", () => {
+    const i = item();
+    expect(moveAt(i, 10)).toEqual(a);
+    expect(moveAt(i, 11)).toEqual(a);
+    expect(moveAt(i, 13)).toEqual({ x: 0.2, y: -0.1, scale: 1.5 });
+    expect(moveAt(i, 15)).toEqual(b);
+    expect(moveAt(i, 18)).toEqual(b);
+  });
+
+  it("uses the fixed place when there are no keyframes", () => {
+    const { keys: _keys, ...plain } = item();
+    expect(moveAt({ ...plain, move: b }, 12)).toEqual(b);
+    expect(moveAt(plain, 12)).toBeUndefined();
+  });
+
+  it("a move made by hand adds a keyframe at the playhead only once keyframes exist", () => {
+    const i = item();
+    setMoveAt(i, 13, b);
+    expect(i.keys?.map((k) => k.at)).toEqual([6, 8, 10]);
+    expect(moveAt(i, 13)).toEqual(b);
+    const { keys: _keys, ...plain } = item();
+    const p: TimelineItem = plain;
+    setMoveAt(p, 13, b);
+    expect(p.keys).toBeUndefined();
+    expect(p.move).toEqual(b);
+    addKeyAt(p, 12);
+    expect(p.keys).toEqual([{ at: 7, move: b }]);
+  });
+
+  it("replaces a keyframe set at the same moment instead of stacking a second one", () => {
+    expect(withKey([{ at: 6, move: a }], 6.01, b)).toEqual([{ at: 6.01, move: b }]);
+  });
+
+  it("keeps keyframes on the same pictures when an item is split or a clip is cut from the timeline", () => {
+    const p = newProject("t");
+    const i = { ...item(), trackId: p.tracks[0]?.id ?? "v1" };
+    p.items.push(i);
+    const [rightId] = splitItems(p, ["i"], 13);
+    const right = p.items.find((x) => x.id === rightId);
+    expect(right && moveAt(right, 13)).toEqual({ x: 0.2, y: -0.1, scale: 1.5 });
+    expect(right && moveAt(right, 15)).toEqual(b);
+    const c = compositionFromTimeline(p.items, p.tracks, 12, 16, "9:16");
+    const at13 = c.layers.find((l) => 1 >= l.start && 1 < l.start + l.duration);
+    expect(at13 && moveAt(at13, 1)).toEqual({ x: 0.2, y: -0.1, scale: 1.5 });
+    const shorter = retime(c, 1, 3);
+    const l = shorter.layers[0];
+    expect(l && moveAt(l, 0)).toEqual({ x: 0.2, y: -0.1, scale: 1.5 });
   });
 });

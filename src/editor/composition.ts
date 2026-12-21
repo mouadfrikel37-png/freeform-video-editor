@@ -1,4 +1,4 @@
-import { ASPECTS, uid, type AspectId, type Asset, type Composition, type Fit, type GamingLayout, type Layer, type Move, type Rect, type TimelineItem, type Track } from "./types";
+import { ASPECTS, uid, type AspectId, type Asset, type Composition, type Fit, type GamingLayout, type Keyframe, type Layer, type Move, type Rect, type TimelineItem, type Track } from "./types";
 import { ms } from "./time";
 
 export const FULL: Rect = { x: 0, y: 0, w: 1, h: 1 };
@@ -96,6 +96,52 @@ export function settleMove(m: Move, cx: number, cy: number, snap = false, near =
   return { move: { x: r(x.v), y: r(y.v), scale: r(Math.min(MAX_SCALE, Math.max(MIN_SCALE, m.scale))) }, snapX: x.snapped, snapY: y.snapped };
 }
 
+type Timed = Pick<Layer, "start" | "in" | "move" | "keys">;
+const keyTime = (l: Pick<Layer, "start" | "in">, t: number) => ms(l.in + (t - l.start));
+
+/**
+ * Where a layer's picture is at time `t` (the clip's own clock). Without keyframes that is its
+ * fixed `move`. With them it holds the first one before it, the last one after it, and glides in
+ * a straight line between two neighbours. Preview and export both ask this.
+ */
+export function moveAt(l: Timed, t: number): Move | undefined {
+  const keys = l.keys;
+  const first = keys?.[0];
+  const last = keys?.[keys.length - 1];
+  if (!keys || !first || !last) return l.move;
+  const at = l.in + (t - l.start);
+  if (at <= first.at) return first.move;
+  if (at >= last.at) return last.move;
+  const i = keys.findIndex((k) => k.at > at);
+  const a = keys[i - 1] ?? first;
+  const b = keys[i] ?? last;
+  const f = (at - a.at) / (b.at - a.at || 1);
+  const mix = (p: number, q: number) => p + (q - p) * f;
+  return { x: mix(a.move.x, b.move.x), y: mix(a.move.y, b.move.y), scale: mix(a.move.scale, b.move.scale) };
+}
+
+/** Keyframes with one set at `at`: it replaces a keyframe closer than `near` seconds, else it is added in order. */
+export function withKey(keys: Keyframe[], at: number, move: Move, near = 0.04): Keyframe[] {
+  return [...keys.filter((k) => Math.abs(k.at - at) >= near), { at: ms(at), move }].sort((a, b) => a.at - b.at);
+}
+
+/** Moves every keyframe by `d` seconds. Used where a still image is cut at its front, since its `in` does not change. */
+export const shiftKeys = (keys: Keyframe[], d: number): Keyframe[] => keys.map((k) => ({ ...k, at: ms(k.at + d) }));
+
+/** A hand-made move at time `t`: a layer with keyframes gets one there, any other layer just takes the new place. */
+export function setMoveAt(l: Timed, t: number, move: Move): void {
+  if (l.keys?.length) l.keys = withKey(l.keys, keyTime(l, t), move);
+  else l.move = move;
+}
+
+/** Adds a keyframe at `t` holding the picture where it is right now. */
+export function addKeyAt(l: Timed, t: number): void {
+  l.keys = withKey(l.keys ?? [], keyTime(l, t), moveAt(l, t) ?? { x: 0, y: 0, scale: 1 });
+}
+
+/** The clip-clock time of a keyframe. */
+export const keyClock = (l: Pick<Layer, "start" | "in">, k: Keyframe) => ms(l.start + (k.at - l.in));
+
 /** Output pixel size for an aspect at a given short-side resolution (720 -> 720x1280 for 9:16). Always even. */
 export function outputSize(aspect: AspectId, shortSide: number): { width: number; height: number } {
   const a = ASPECTS[aspect];
@@ -187,7 +233,7 @@ export function retime(c: Composition, from: number, to: number): Composition {
     const a = Math.max(l.start, from);
     const b = Math.min(l.start + l.duration, to);
     if (b - a <= 0.0005) continue;
-    layers.push({ ...l, start: ms(a - from), duration: ms(b - a), in: l.kind === "image" ? l.in : ms(l.in + (a - l.start)) });
+    layers.push({ ...l, start: ms(a - from), duration: ms(b - a), in: l.kind === "image" ? l.in : ms(l.in + (a - l.start)), ...(l.kind === "image" && l.keys ? { keys: shiftKeys(l.keys, l.start - a) } : {}) });
   }
   return { ...c, duration, layers };
 }

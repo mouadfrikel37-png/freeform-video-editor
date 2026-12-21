@@ -57,6 +57,8 @@ type State = {
   openDialog: (d: State["dialog"]) => void;
   /** Set by the screen that owns a preview, so dialogs can start from the playhead. */
   getPlayhead: (() => number) | null;
+  /** Moves the editor's playhead, when an editor preview is open. */
+  seekPlayhead: ((t: number) => void) | null;
   /** Clip whose export window is open. */
   exporting: string | null;
   bumpFiles: () => void;
@@ -101,6 +103,7 @@ export const useEditor = create<State>((set, get) => {
     filesVersion: 0,
     dialog: null,
     getPlayhead: null,
+    seekPlayhead: null,
     exporting: null,
     openDialog: (dialog) => set({ dialog }),
     bumpFiles: () => set({ filesVersion: get().filesVersion + 1 }),

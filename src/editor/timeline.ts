@@ -1,3 +1,4 @@
+import { shiftKeys } from "./composition";
 import { ms } from "./time";
 import { uid, type Asset, type Project, type TimelineItem } from "./types";
 
@@ -36,6 +37,7 @@ export function splitItems(p: Project, ids: string[], t: number): string[] {
     if (!ids.includes(item.id) || t <= item.start + 0.02 || t >= end(item) - 0.02) continue;
     const left = ms(t - item.start);
     const right: TimelineItem = { ...structuredClone(item), id: uid(), start: ms(t), duration: ms(item.duration - left), in: item.kind === "image" ? item.in : ms(item.in + left) };
+    if (right.kind === "image" && right.keys) right.keys = shiftKeys(right.keys, -left);
     item.duration = left;
     p.items.push(right);
     made.push(right.id);

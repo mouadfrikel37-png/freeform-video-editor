@@ -1,7 +1,7 @@
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_LOW, QUALITY_MEDIUM, QUALITY_VERY_HIGH, StreamTarget, VideoSampleSink, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, type Input, type StreamTargetChunk, type VideoSample } from "mediabunny";
 import { hasAudibleAudio, mixAudio } from "./audio";
 import { drawCaptions } from "./captions";
-import { placeLayer } from "./composition";
+import { moveAt, placeLayer } from "./composition";
 import { bitmapFor, fileFor, openInput } from "./media";
 import { frameCount } from "./time";
 import { ASPECTS, type Asset, type CaptionSegment, type CaptionStyle, type Composition, type Layer } from "./types";
@@ -28,7 +28,7 @@ export function sourceSize(c: Composition, assets: Map<string, Asset>): { width:
   for (const l of c.layers) {
     const asset = assets.get(l.assetId);
     if (!asset || l.kind === "audio" || !asset.width) continue;
-    const p = placeLayer(asset.width, asset.height, a.w, a.h, l.fit, l.crop, l.dest, l.move);
+    const p = placeLayer(asset.width, asset.height, a.w, a.h, l.fit, l.crop, l.dest, moveAt(l, l.start));
     if (!p.dw || !p.dh) continue;
     best = Math.max(best, Math.min(p.sw / p.dw, p.sh / p.dh));
   }
@@ -134,14 +134,14 @@ export async function renderComposition(
         if (layer.kind === "image") {
           const bmp = images.get(layer.id);
           if (!bmp) continue;
-          const p = placeLayer(bmp.width, bmp.height, W, H, layer.fit, layer.crop, layer.dest, layer.move);
+          const p = placeLayer(bmp.width, bmp.height, W, H, layer.fit, layer.crop, layer.dest, moveAt(layer, t));
           if (p.dw > 0 && p.dh > 0) ctx.drawImage(bmp, p.sx, p.sy, p.sw, p.sh, p.dx, p.dy, p.dw, p.dh);
         } else if (layer.kind === "video") {
           const reader = readers.find((r) => r.layer === layer);
           const next = reader ? await reader.frames.next() : null;
           const sample = next && !next.done ? next.value : null;
           if (!sample) continue;
-          const p = placeLayer(sample.displayWidth, sample.displayHeight, W, H, layer.fit, layer.crop, layer.dest, layer.move);
+          const p = placeLayer(sample.displayWidth, sample.displayHeight, W, H, layer.fit, layer.crop, layer.dest, moveAt(layer, t));
           if (p.dw > 0 && p.dh > 0) sample.draw(ctx, p.sx, p.sy, p.sw, p.sh, p.dx, p.dy, p.dw, p.dh);
           sample.close();
         }

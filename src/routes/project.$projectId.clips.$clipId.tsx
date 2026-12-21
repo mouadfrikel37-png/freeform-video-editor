@@ -15,7 +15,7 @@ import { TimeField } from "@/components/editor/TimeField";
 import { IconButton, Transport } from "@/components/editor/Transport";
 import { cancelCaptions, generateCaptions, useCaptionJobs } from "@/editor/captionJobs";
 import { activeSegment, editSegmentText, mergeSegments, sortSegments, splitSegment } from "@/editor/captions";
-import { canGrow, retime } from "@/editor/composition";
+import { canGrow, retime, setMoveAt } from "@/editor/composition";
 import { useAssets, usePlayback } from "@/editor/hooks";
 import { usePlaybackTime, type Playback } from "@/editor/playback";
 import { updateClip, useEditor } from "@/editor/store";
@@ -430,8 +430,8 @@ function ClipEditorPage() {
                   useEditor.getState().mutate((p) => {
                     const l = p.clips.find((c) => c.id === clip.id)?.composition.layers.find((x) => x.id === id);
                     if (!l) return;
-                    if (move) l.move = move;
-                    else delete l.move;
+                    if (move) setMoveAt(l, playback.time, move);
+                    else (delete l.move, delete l.keys);
                   }),
                 onEnd: () => void useEditor.getState().flush(),
               }}

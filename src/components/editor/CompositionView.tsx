@@ -8,7 +8,7 @@ import {
 } from "react";
 import { RotateCcw, Unplug } from "lucide-react";
 import { drawCaptions } from "@/editor/captions";
-import { outputSize, pictureBox, placeLayer, settleMove } from "@/editor/composition";
+import { moveAt, outputSize, pictureBox, placeLayer, settleMove } from "@/editor/composition";
 import { urlFor } from "@/editor/media";
 import type { Playback } from "@/editor/playback";
 import {
@@ -75,16 +75,19 @@ export function CompositionView({
   const root = useRef<HTMLDivElement>(null);
   const [own, setOwn] = useState<string | null>(null);
   const [guide, setGuide] = useState({ x: false, y: false });
+  /** The clock, followed only while some picture moves over time, so those pictures are redrawn as it runs. */
+  const [now, setNow] = useState(0);
   const selectedId = !moving ? null : moving.selected !== undefined ? moving.selected : own;
   /** A layer's picture on the output, in the output's own units: where Fill/Fit puts it, where it is now, and the part that shows. */
   const geometry = (l: Layer) => {
     const asset = assets.get(l.assetId);
     if (!asset || l.kind === "audio") return null;
     const args = [asset.width || 16, asset.height || 9, a.w, a.h, l.fit, l.crop, l.dest] as const;
+    const mv = moveAt(l, playback.time);
     return {
       base: pictureBox(...args),
-      box: pictureBox(...args, l.move),
-      shown: placeLayer(...args, l.move),
+      box: pictureBox(...args, mv),
+      shown: placeLayer(...args, mv),
     };
   };
   const drag = (e: RPE<HTMLElement>, l: Layer, mode: "move" | "scale") => {
@@ -92,7 +95,7 @@ export function CompositionView({
     const r = root.current?.getBoundingClientRect();
     if (!g || !r || !moving) return;
     e.preventDefault();
-    const from = l.move ?? { x: 0, y: 0, scale: 1 };
+    const from = moveAt(l, playback.time) ?? { x: 0, y: 0, scale: 1 };
     const cx = r.left + ((g.box.x + g.box.w / 2) / a.w) * r.width;
     const cy = r.top + ((g.box.y + g.box.h / 2) / a.h) * r.height;
     const reach = Math.hypot(e.clientX - cx, e.clientY - cy) || 1;
@@ -168,6 +171,7 @@ export function CompositionView({
     const sync = () => {
       const t = playback.time;
       const c = compRef.current;
+      if (c.layers.some((l) => l.keys?.length)) setNow(t);
       for (const l of c.layers) {
         const on = t >= l.start && t < l.start + l.duration;
         const wrap = wraps.current.get(l.id);
@@ -253,12 +257,12 @@ export function CompositionView({
           l.fit,
           l.crop,
           l.dest,
-          l.move,
+          moveAt(l, playback.time),
         );
         return { l, asset, url, box: p };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [comp, assets, a.w, a.h, filesVersion],
+    [comp, assets, a.w, a.h, filesVersion, now],
   );
   const offline = placed.filter((p) => !p.url).map((p) => p.asset?.name ?? "a source file");
 
@@ -411,7 +415,7 @@ export function CompositionView({
                     />
                   ),
                 )}
-              {selected.move && (
+              {(selected.move || !!selected.keys?.length) && (
                 <button
                   type="button"
                   className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-sm border bg-background/90 px-1.5 py-0.5 text-[11px] text-foreground hover:bg-secondary"

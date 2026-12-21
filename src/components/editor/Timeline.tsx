@@ -6,6 +6,7 @@ import { usePlaybackTime, type Playback } from "@/editor/playback";
 import { useEditor } from "@/editor/store";
 import { formatTime, ms } from "@/editor/time";
 import { addAssetToTimeline, duplicateItems, freeStart, neighbours, snapTime, splitItems, trackKindFor } from "@/editor/timeline";
+import { shiftKeys } from "@/editor/composition";
 import { uid, type Asset, type TimelineItem, type Track } from "@/editor/types";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./Transport";
@@ -88,6 +89,9 @@ const ItemBlock = memo(function ItemBlock({ item, asset, zoom, height, selected,
         {offline ? "Offline · " : ""}
         {asset?.name ?? "Missing file"}
       </span>
+      {item.keys
+        ?.filter((k) => k.at >= item.in - 0.001 && k.at <= item.in + item.duration + 0.001)
+        .map((k) => <span key={k.at} data-testid="keyframe-mark" aria-hidden className="pointer-events-none absolute bottom-0.5 size-2 -translate-x-1/2 rotate-45 border border-black/60 bg-warning" style={{ left: (k.at - item.in) * zoom }} />)}
       <span onPointerDown={(e) => onDrag(e, item, "left")} className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/0 hover:bg-white/60" />
       <span onPointerDown={(e) => onDrag(e, item, "right")} className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/0 hover:bg-white/60" />
     </div>
@@ -231,6 +235,7 @@ export function Timeline({ playback, duration }: { playback: Playback; duration:
           cur.start = ms(t);
           cur.duration = ms(o.duration - (t - o.start));
           if (cur.kind !== "image") cur.in = ms(o.in + (t - o.start));
+          else if (o.keys) cur.keys = shiftKeys(o.keys, o.start - t);
         } else {
           const highest = Math.min(next, cur.kind === "image" || !asset ? Infinity : o.start + (asset.duration - o.in));
           const t = Math.max(o.start + 0.1, Math.min(highest, snapTime(o.start + o.duration + dx, snapPoints([item.id]), reach)));

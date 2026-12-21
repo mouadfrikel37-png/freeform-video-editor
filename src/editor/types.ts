@@ -7,6 +7,12 @@ export type Fit = "fill" | "fit";
  * changing the output shape never stretches the picture.
  */
 export type Move = { x: number; y: number; scale: number };
+/**
+ * A position and size the picture has at one moment. `at` is seconds into the source file (for a
+ * still image, seconds since the item began plus its `in`), so trimming or splitting an item
+ * leaves its keyframes on the same pictures. Between two keyframes the picture glides.
+ */
+export type Keyframe = { at: number; move: Move };
 export type AssetKind = "video" | "audio" | "image";
 export type AspectId = "9:16" | "16:9" | "1:1" | "4:5";
 
@@ -48,6 +54,8 @@ export type TimelineItem = {
   dest?: Rect;
   /** Set when the picture was dragged or resized in the preview. */
   move?: Move;
+  /** Movement over time, sorted by `at`. When present it replaces `move`. */
+  keys?: Keyframe[];
 };
 
 export type Track = { id: string; kind: "video" | "audio"; name: string; muted: boolean };

@@ -10,7 +10,7 @@ import { Inspector } from "@/components/editor/Inspector";
 import { MediaBin } from "@/components/editor/MediaBin";
 import { Timeline } from "@/components/editor/Timeline";
 import { Transport } from "@/components/editor/Transport";
-import { compositionFromAsset, compositionFromTimeline, timelineDuration } from "@/editor/composition";
+import { compositionFromAsset, compositionFromTimeline, setMoveAt, timelineDuration } from "@/editor/composition";
 import { useAssets, usePlayback } from "@/editor/hooks";
 import { useEditor } from "@/editor/store";
 import { ms } from "@/editor/time";
@@ -60,8 +60,8 @@ function EditorPage() {
           mutate((p) => {
             const i = p.items.find((x) => x.id === id);
             if (!i) return;
-            if (move) i.move = move;
-            else delete i.move;
+            if (move) setMoveAt(i, playback.time, move);
+            else (delete i.move, delete i.keys);
           }),
       };
   const duration = comp?.duration ?? 0;
@@ -69,8 +69,8 @@ function EditorPage() {
   const fps = asset?.fps || 30;
 
   useEffect(() => {
-    useEditor.setState({ getPlayhead: () => playback.time });
-    return () => useEditor.setState({ getPlayhead: null });
+    useEditor.setState({ getPlayhead: () => playback.time, seekPlayhead: (t) => playback.seek(t) });
+    return () => useEditor.setState({ getPlayhead: null, seekPlayhead: null });
   }, [playback]);
 
   useEffect(() => {
