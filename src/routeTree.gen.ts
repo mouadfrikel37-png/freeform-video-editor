@@ -10,33 +10,110 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ProjectProjectIdRouteImport } from './routes/project.$projectId'
+import { Route as ProjectProjectIdIndexRouteImport } from './routes/project.$projectId.index'
+import { Route as ProjectProjectIdGamingRouteImport } from './routes/project.$projectId.gaming'
+import { Route as ProjectProjectIdPodcastRouteImport } from './routes/project.$projectId.podcast'
+import { Route as ProjectProjectIdClipsIndexRouteImport } from './routes/project.$projectId.clips.index'
+import { Route as ProjectProjectIdClipsClipIdRouteImport } from './routes/project.$projectId.clips.$clipId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectProjectIdRoute = ProjectProjectIdRouteImport.update({
+  id: '/project/$projectId',
+  path: '/project/$projectId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectProjectIdIndexRoute = ProjectProjectIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ProjectProjectIdRoute,
+} as any)
+const ProjectProjectIdGamingRoute = ProjectProjectIdGamingRouteImport.update({
+  id: '/gaming',
+  path: '/gaming',
+  getParentRoute: () => ProjectProjectIdRoute,
+} as any)
+const ProjectProjectIdPodcastRoute = ProjectProjectIdPodcastRouteImport.update({
+  id: '/podcast',
+  path: '/podcast',
+  getParentRoute: () => ProjectProjectIdRoute,
+} as any)
+const ProjectProjectIdClipsIndexRoute =
+  ProjectProjectIdClipsIndexRouteImport.update({
+    id: '/clips/',
+    path: '/clips/',
+    getParentRoute: () => ProjectProjectIdRoute,
+  } as any)
+const ProjectProjectIdClipsClipIdRoute =
+  ProjectProjectIdClipsClipIdRouteImport.update({
+    id: '/clips/$clipId',
+    path: '/clips/$clipId',
+    getParentRoute: () => ProjectProjectIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/project/$projectId': typeof ProjectProjectIdRouteWithChildren
+  '/project/$projectId/gaming': typeof ProjectProjectIdGamingRoute
+  '/project/$projectId/podcast': typeof ProjectProjectIdPodcastRoute
+  '/project/$projectId/': typeof ProjectProjectIdIndexRoute
+  '/project/$projectId/clips/$clipId': typeof ProjectProjectIdClipsClipIdRoute
+  '/project/$projectId/clips/': typeof ProjectProjectIdClipsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/project/$projectId/gaming': typeof ProjectProjectIdGamingRoute
+  '/project/$projectId/podcast': typeof ProjectProjectIdPodcastRoute
+  '/project/$projectId': typeof ProjectProjectIdIndexRoute
+  '/project/$projectId/clips/$clipId': typeof ProjectProjectIdClipsClipIdRoute
+  '/project/$projectId/clips': typeof ProjectProjectIdClipsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/project/$projectId': typeof ProjectProjectIdRouteWithChildren
+  '/project/$projectId/gaming': typeof ProjectProjectIdGamingRoute
+  '/project/$projectId/podcast': typeof ProjectProjectIdPodcastRoute
+  '/project/$projectId/': typeof ProjectProjectIdIndexRoute
+  '/project/$projectId/clips/$clipId': typeof ProjectProjectIdClipsClipIdRoute
+  '/project/$projectId/clips/': typeof ProjectProjectIdClipsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/project/$projectId'
+    | '/project/$projectId/gaming'
+    | '/project/$projectId/podcast'
+    | '/project/$projectId/'
+    | '/project/$projectId/clips/$clipId'
+    | '/project/$projectId/clips/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/project/$projectId/gaming'
+    | '/project/$projectId/podcast'
+    | '/project/$projectId'
+    | '/project/$projectId/clips/$clipId'
+    | '/project/$projectId/clips'
+  id:
+    | '__root__'
+    | '/'
+    | '/project/$projectId'
+    | '/project/$projectId/gaming'
+    | '/project/$projectId/podcast'
+    | '/project/$projectId/'
+    | '/project/$projectId/clips/$clipId'
+    | '/project/$projectId/clips/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ProjectProjectIdRoute: typeof ProjectProjectIdRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +125,73 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/project/$projectId': {
+      id: '/project/$projectId'
+      path: '/project/$projectId'
+      fullPath: '/project/$projectId'
+      preLoaderRoute: typeof ProjectProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/project/$projectId/': {
+      id: '/project/$projectId/'
+      path: '/'
+      fullPath: '/project/$projectId/'
+      preLoaderRoute: typeof ProjectProjectIdIndexRouteImport
+      parentRoute: typeof ProjectProjectIdRoute
+    }
+    '/project/$projectId/gaming': {
+      id: '/project/$projectId/gaming'
+      path: '/gaming'
+      fullPath: '/project/$projectId/gaming'
+      preLoaderRoute: typeof ProjectProjectIdGamingRouteImport
+      parentRoute: typeof ProjectProjectIdRoute
+    }
+    '/project/$projectId/podcast': {
+      id: '/project/$projectId/podcast'
+      path: '/podcast'
+      fullPath: '/project/$projectId/podcast'
+      preLoaderRoute: typeof ProjectProjectIdPodcastRouteImport
+      parentRoute: typeof ProjectProjectIdRoute
+    }
+    '/project/$projectId/clips/': {
+      id: '/project/$projectId/clips/'
+      path: '/clips'
+      fullPath: '/project/$projectId/clips/'
+      preLoaderRoute: typeof ProjectProjectIdClipsIndexRouteImport
+      parentRoute: typeof ProjectProjectIdRoute
+    }
+    '/project/$projectId/clips/$clipId': {
+      id: '/project/$projectId/clips/$clipId'
+      path: '/clips/$clipId'
+      fullPath: '/project/$projectId/clips/$clipId'
+      preLoaderRoute: typeof ProjectProjectIdClipsClipIdRouteImport
+      parentRoute: typeof ProjectProjectIdRoute
+    }
   }
 }
 
+interface ProjectProjectIdRouteChildren {
+  ProjectProjectIdGamingRoute: typeof ProjectProjectIdGamingRoute
+  ProjectProjectIdPodcastRoute: typeof ProjectProjectIdPodcastRoute
+  ProjectProjectIdIndexRoute: typeof ProjectProjectIdIndexRoute
+  ProjectProjectIdClipsClipIdRoute: typeof ProjectProjectIdClipsClipIdRoute
+  ProjectProjectIdClipsIndexRoute: typeof ProjectProjectIdClipsIndexRoute
+}
+
+const ProjectProjectIdRouteChildren: ProjectProjectIdRouteChildren = {
+  ProjectProjectIdGamingRoute: ProjectProjectIdGamingRoute,
+  ProjectProjectIdPodcastRoute: ProjectProjectIdPodcastRoute,
+  ProjectProjectIdIndexRoute: ProjectProjectIdIndexRoute,
+  ProjectProjectIdClipsClipIdRoute: ProjectProjectIdClipsClipIdRoute,
+  ProjectProjectIdClipsIndexRoute: ProjectProjectIdClipsIndexRoute,
+}
+
+const ProjectProjectIdRouteWithChildren =
+  ProjectProjectIdRoute._addFileChildren(ProjectProjectIdRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ProjectProjectIdRoute: ProjectProjectIdRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

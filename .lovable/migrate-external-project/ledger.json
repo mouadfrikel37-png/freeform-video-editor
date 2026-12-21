@@ -1,0 +1,10 @@
+[
+  {"capability":"code","source":"github mamouadom-dot/text-to-creation @cbc4231","outcome":"migrate","status":"done","next_action":"none"},
+  {"capability":"schema","source":"none (browser IndexedDB only)","outcome":"not applicable","status":"done","next_action":"none"},
+  {"capability":"records","source":"none; projects live in each visitor's browser","outcome":"not applicable","status":"done","next_action":"projects made in the original app do not appear here"},
+  {"capability":"auth identities","source":"none","outcome":"not applicable","status":"done","next_action":"none"},
+  {"capability":"external providers","source":"none; Whisper model downloads from Hugging Face in the browser","outcome":"preserve","status":"done","next_action":"none"},
+  {"capability":"secrets","source":"none","outcome":"not applicable","status":"done","next_action":"none"},
+  {"capability":"desktop shell (electron/)","source":"electron/","outcome":"migrate","status":"copied, not verified","next_action":"package and run when needed"},
+  {"capability":"verification","source":"tests + browser","outcome":"verify","status":"done","next_action":"none; tests pass, drag and resize checked in editor and Gaming mode"}
+]
